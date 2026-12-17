@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <title>我的雲端收藏庫</title>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #eff6ff;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 90px;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .header-actions { display: flex; gap: 8px; }
+    .icon-btn {
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .search-box {
+      padding: 10px 12px 6px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+    }
+    .search-box input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      background: #f8fafc;
+    }
+    .tabs {
+      display: flex;
+      overflow-x: auto;
+      gap: 8px;
+      padding: 10px 12px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      white-space: nowrap;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .list {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      border: 1px solid var(--border);
+    }
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .badge {
+      background: var(--primary-light);
+      color: var(--primary);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0 0 8px;
+      line-height: 1.4;
+    }
+    .card-summary {
+      font-size: 14px;
+      color: #334155;
+      white-space: pre-line;
+      margin: 0 0 10px;
+      line-height: 1.5;
+    }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .tag {
+      font-size: 12px;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-top: 1px solid #f1f5f9;
+      padding-top: 10px;
+    }
+    .btn-sm {
+      font-size: 13px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      text-decoration: none;
+      cursor: pointer;
+      display: inline-block;
+    }
+    .btn-danger { color: var(--danger); border-color: #fecaca; margin-left: auto; }
+    .fab {
+      position: fixed;
+      right: 18px;
+      bottom: 22px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 20px;
+      font-size: 16px;
+      font-weight: 700;
+      box-shadow: 0 6px 16px rgba(30,58,138,0.35);
+      cursor: pointer;
+      z-index: 30;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.55);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      width: 100%;
+      max-width: 600px;
+      max-height: 92vh;
+      overflow-y: auto;
+      border-radius: 18px 18px 0 0;
+      padding: 18px 16px 28px;
+    }
+    .modal h2 { margin: 0 0 14px; font-size: 18px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #334155; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+    }
+    .field textarea { min-height: 84px; resize: vertical; }
+    .quick-tags {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .modal-footer { display: flex; gap: 10px; margin-top: 16px; }
+    .btn-primary {
+      flex: 1;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-cancel {
+      background: #e2e8f0;
+      color: var(--text);
+      border: none;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .status-bar {
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      padding: 20px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>雲端收藏庫</h1>
+  <div class="header-actions">
+    <button class="icon-btn" onclick="syncFromCloud()">同步</button>
+    <button class="icon-btn" onclick="openSettings()">設定</button>
+  </div>
+</header>
+
+<div class="search-box">
+  <input type="text" id="searchInput" placeholder="搜尋標題、重點、標籤..." oninput="renderList()" />
+</div>
+
+<div class="tabs" id="categoryTabs"></div>
+
+<div class="list" id="bookmarkList"></div>
+
+<button class="fab" onclick="openAddModal()">＋ 新增收藏</button>
+
+<!-- 新增收藏視窗 -->
+<div class="modal-backdrop" id="addModal">
+  <div class="modal">
+    <h2>新增網頁 / FB 收藏</h2>
+    <div class="field">
+      <label>分類</label>
+      <select id="fCategory">
+        <option value="00_待處理">00_待處理</option>
+        <option value="01_工作與行政">01_工作與行政</option>
+        <option value="02_家庭與生活">02_家庭與生活</option>
+        <option value="03_專業與興趣">03_專業與興趣</option>
+        <option value="05_願望清單">05_願望清單</option>
+        <option value="04_封存區">04_封存區</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>標題（建議格式：[YYYYMM] 主題 - 重點）</label>
+      <input type="text" id="fTitle" placeholder="例如：[202612] 願望 - 想去清遠長隆 / 想買的工具" />
+    </div>
+    <div class="field">
+      <label>3 行重點摘錄（防網頁移除）</label>
+      <textarea id="fSummary" placeholder="貼上關鍵結論、價格備註、地址交通或 FB 貼文重點..."></textarea>
+    </div>
+    <div class="field">
+      <label>標籤（用空白分隔，可點下方快速加入）</label>
+      <input type="text" id="fTags" placeholder="#參考備查 #旅遊景點 #購物清單" />
+      <div class="quick-tags" id="quickTagsContainer"></div>
+    </div>
+    <div class="field">
+      <label>原連結（選填）</label>
+      <input type="url" id="fUrl" placeholder="https://..." />
+    </div>
+    <div class="field">
+      <label>附上截圖或拍照（自動壓縮並存至 Google Drive）</label>
+      <input type="file" id="fImage" accept="image/*" onchange="previewImage(event)" style="padding:8px; background:#f8fafc;" />
+      <div id="imgPreviewWrap" style="display:none; margin-top:8px; position:relative;">
+        <img id="imgPreview" style="max-width:100%; max-height:160px; border-radius:8px; border:1px solid #e2e8f0;" />
+        <button type="button" onclick="clearSelectedImage()" style="position:absolute; top:4px; right:4px; background:rgba(0,0,0,0.65); color:#fff; border:none; border-radius:999px; width:26px; height:26px; font-size:16px; line-height:1; cursor:pointer;">×</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>雲端 PDF / 截圖檔名備註（選填）</label>
+      <input type="text" id="fBackup" placeholder="例如：202612_景點攻略.pdf（若有附截圖將自動帶入網址）" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('addModal')">取消</button>
+      <button class="btn-primary" id="saveBtn" onclick="saveItem()">儲存到雲端</button>
+    </div>
+  </div>
+</div>
+
+<!-- 雲端與標籤設定視窗 -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <h2>設定與自訂標籤</h2>
+    <div class="field">
+      <label>Google Apps Script 網頁應用程式網址</label>
+      <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+      <div style="font-size:12px; color:#64748b; margin-top:4px; line-height:1.4;">
+        未填寫網址時會先暫存於手機本機；貼上部署好的 GAS 網址後，即可與 Google 試算表及 Google Drive 即時同步。
+      </div>
+    </div>
+    <div class="field" style="margin-top: 16px; padding-top: 14px; border-top: 1px solid #e2e8f0;">
+      <label>自訂快速標籤（每行一組，格式：<code>組名: #標籤1 #標籤2</code>）</label>
+      <textarea id="customTagsInput" style="min-height: 135px; font-size: 13px; line-height: 1.5;"></textarea>
+      <div style="font-size: 12px; color: #64748b; margin-top: 4px;">
+        修改後按「儲存並同步」即生效，會保存在此裝置中。
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('settingsModal')">取消</button>
+      <button class="btn-primary" onclick="saveSettings()">儲存並同步</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const CATEGORIES = ['全部', '00_待處理', '01_工作與行政', '02_家庭與生活', '03_專業與興趣', '05_願望清單', '04_封存區'];
+
+  const DEFAULT_TAG_GROUPS = `狀態: #待讀 #待實作 #參考備查 #FB貼文 #截圖
+願望: #想做的事 #旅遊景點 #購物清單
+工作: #行政流程 #法規公文 #系統教學
+家庭: #家庭採買 #旅遊規劃 #食譜生活
+學習: #小孩學習 #升學資訊
+花藝: #花藝靈感 #植栽養護`;
+
+  let activeCategory = '全部';
+  let items = JSON.parse(localStorage.getItem('cloud_bookmarks_cache') || '[]');
+  let gasUrl = localStorage.getItem('cloud_bookmarks_gas_url') || '';
+  let tagGroupsText = localStorage.getItem('cloud_bookmarks_custom_tags') || DEFAULT_TAG_GROUPS;
+  let selectedImageData = null;
+
+  function init() {
+    renderTabs();
+    renderQuickTags();
+    if (gasUrl) {
+      syncFromCloud();
+    } else {
+      renderList();
+    }
+  }
+
+  function renderTabs() {
+    const el = document.getElementById('categoryTabs');
+    el.innerHTML = CATEGORIES.map(cat => {
+      const count = cat === '全部' ? items.length : items.filter(i => i.category === cat).length;
+      return `<button class="tab ${activeCategory === cat ? 'active' : ''}" onclick="setCategory('${cat}')">${cat} (${count})</button>`;
+    }).join('');
+  }
+
+  function renderQuickTags() {
+    const container = document.getElementById('quickTagsContainer');
+    if (!container) return;
+    const lines = tagGroupsText.split('\n').map(l => l.trim()).filter(Boolean);
+    container.innerHTML = lines.map(line => {
+      const [groupName, tagsPart] = line.includes(':') ? line.split(':') : ['', line];
+      const tags = (tagsPart || '').trim().split(/\s+/).filter(Boolean);
+      const labelHtml = groupName
+        ? `<span style="font-size:11px; color:#64748b; min-width:36px;">${escapeHtml(groupName.trim())}</span>`
+        : '';
+      const tagsHtml = tags.map(t =>
+        `<span class="tag" onclick="appendTag('${escapeJs(t)}')">${escapeHtml(t)}</span>`
+      ).join('');
+      return `<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">${labelHtml}${tagsHtml}</div>`;
+    }).join('');
+  }
+
+  function setCategory(cat) {
+    activeCategory = cat;
+    renderTabs();
+    renderList();
+  }
+
+  function renderList() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const filtered = items.filter(item => {
+      const matchCat = activeCategory === '全部' || item.category === activeCategory;
+      const text = `${item.title} ${item.summary} ${item.tags} ${item.backupFile}`.toLowerCase();
+      return matchCat && (!q || text.includes(q));
+    });
+
+    const listEl = document.getElementById('bookmarkList');
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="status-bar">${gasUrl ? '目前沒有符合條件的收藏' : '尚未設定雲端網址，點擊右上角「設定」連線 Google 試算表，或直接點右下角新增本機收藏。'}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(item => {
+      const tagHtml = (item.tags || '').split(/\s+/).filter(Boolean).map(t =>
+        `<span class="tag" onclick="filterByTag('${escapeJs(t)}')">${escapeHtml(t)}</span>`
+      ).join('');
+
+      const backupHtml = item.backupFile
+        ? (String(item.backupFile).startsWith('http')
+            ? `<div style="margin-bottom:8px;"><a class="btn-sm" href="${escapeHtml(item.backupFile)}" target="_blank" rel="noopener">查看雲端截圖</a></div>`
+            : `<div style="font-size:12px;color:#475569;margin-bottom:8px;">備份檔：${escapeHtml(item.backupFile)}</div>`)
+        : '';
+
+      return `
+        <div class="card">
+          <div class="card-meta">
+            <span class="badge">${escapeHtml(item.category)}</span>
+            <span>${escapeHtml(String(item.date).slice(0, 10))}</span>
+          </div>
+          <div class="card-title">${escapeHtml(item.title)}</div>
+          ${item.summary ? `<div class="card-summary">${escapeHtml(item.summary)}</div>` : ''}
+          ${backupHtml}
+          ${tagHtml ? `<div class="tags">${tagHtml}</div>` : ''}
+          <div class="card-actions">
+            ${item.url ? `<a class="btn-sm" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">開啟原連結</a>` : ''}
+            <button class="btn-sm" onclick="copyText('${escapeJs(item.title + '\n' + (item.summary || ''))}')">複製重點</button>
+            <button class="btn-sm btn-danger" onclick="deleteItem('${escapeJs(item.id)}')">刪除</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function filterByTag(tag) {
