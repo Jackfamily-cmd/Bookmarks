@@ -437,3 +437,189 @@
   }
 
   function filterByTag(tag) {
+    document.getElementById('searchInput').value = tag;
+    renderList();
+  }
+
+  function openAddModal() {
+    const now = new Date();
+    const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
+    document.getElementById('fTitle').value = `[${ym}] `;
+    document.getElementById('fSummary').value = '';
+    document.getElementById('fTags').value = '';
+    document.getElementById('fUrl').value = '';
+    document.getElementById('fBackup').value = '';
+    clearSelectedImage();
+    document.getElementById('addModal').classList.add('open');
+  }
+
+  function openSettings() {
+    document.getElementById('gasUrlInput').value = gasUrl;
+    document.getElementById('customTagsInput').value = tagGroupsText;
+    document.getElementById('settingsModal').classList.add('open');
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  function appendTag(tag) {
+    const input = document.getElementById('fTags');
+    const current = input.value.trim().split(/\s+/).filter(Boolean);
+    if (!current.includes(tag)) {
+      current.push(tag);
+      input.value = current.join(' ');
+    }
+  }
+
+  function previewImage(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const MAX_WIDTH = 1280;
+        const scale = img.width > MAX_WIDTH ? MAX_WIDTH / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        selectedImageData = {
+          base64: dataUrl.split(',')[1],
+          mimeType: 'image/jpeg',
+          fileName: `${new Date().toISOString().slice(0, 10)}_${Date.now()}.jpg`
+        };
+
+        document.getElementById('imgPreview').src = dataUrl;
+        document.getElementById('imgPreviewWrap').style.display = 'block';
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function clearSelectedImage() {
+    selectedImageData = null;
+    document.getElementById('fImage').value = '';
+    document.getElementById('imgPreviewWrap').style.display = 'none';
+  }
+
+  async function saveSettings() {
+    gasUrl = document.getElementById('gasUrlInput').value.trim();
+    localStorage.setItem('cloud_bookmarks_gas_url', gasUrl);
+
+    const newTags = document.getElementById('customTagsInput').value.trim();
+    if (newTags) {
+      tagGroupsText = newTags;
+      localStorage.setItem('cloud_bookmarks_custom_tags', tagGroupsText);
+      renderQuickTags();
+    }
+
+    closeModal('settingsModal');
+    if (gasUrl) await syncFromCloud();
+  }
+
+  async function syncFromCloud() {
+    if (!gasUrl) { openSettings(); return; }
+    document.getElementById('bookmarkList').innerHTML = '<div class="status-bar">正在同步雲端資料...</div>';
+    try {
+      const res = await fetch(gasUrl);
+      const json = await res.json();
+      if (json.status === 'ok') {
+        items = json.data || [];
+        localStorage.setItem('cloud_bookmarks_cache', JSON.stringify(items));
+        renderTabs();
+        renderList();
+      }
+    } catch (err) {
+      alert('同步失敗，請確認 Apps Script 網址與存取權限（「所有人」）。');
+      renderList();
+    }
+  }
+
+  async function saveItem() {
+    const title = document.getElementById('fTitle').value.trim();
+    if (!title) { alert('請填寫標題'); return; }
+
+    const newItem = {
+      id: Date.now().toString(),
+      date: new Date().toISOString().slice(0, 10),
+      category: document.getElementById('fCategory').value,
+      title,
+      summary: document.getElementById('fSummary').value.trim(),
+      tags: document.getElementById('fTags').value.trim(),
+      url: document.getElementById('fUrl').value.trim(),
+      backupFile: document.getElementById('fBackup').value.trim(),
+      imageData: selectedImageData
+    };
+
+    const btn = document.getElementById('saveBtn');
+    btn.disabled = true;
+    btn.textContent = selectedImageData ? '上傳截圖並儲存中...' : '儲存中...';
+
+    if (gasUrl) {
+      try {
+        const res = await fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'add', data: newItem })
+        });
+        const result = await res.json();
+        if (result.imageUrl) {
+          newItem.backupFile = result.imageUrl;
+        }
+      } catch (e) {
+        alert('雲端寫入失敗，已先暫存文字資料於手機本機。');
+      }
+    }
+
+    delete newItem.imageData;
+    items.unshift(newItem);
+    localStorage.setItem('cloud_bookmarks_cache', JSON.stringify(items));
+    btn.disabled = false;
+    btn.textContent = '儲存到雲端';
+    closeModal('addModal');
+    renderTabs();
+    renderList();
+  }
+
+  async function deleteItem(id) {
+    if (!confirm('確定要刪除這筆收藏嗎？')) return;
+    items = items.filter(i => String(i.id) !== String(id));
+    localStorage.setItem('cloud_bookmarks_cache', JSON.stringify(items));
+    renderTabs();
+    renderList();
+
+    if (gasUrl) {
+      try {
+        await fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete', id })
+        });
+      } catch (e) {
+        alert('雲端刪除失敗，請重新整理確認。');
+      }
+    }
+  }
+
+  function copyText(txt) {
+    navigator.clipboard.writeText(txt).then(() => alert('已複製標題與重點！'));
+  }
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+  function escapeJs(s) {
+    return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
+  }
+
+  init();
+</script>
+</body>
+</html>
