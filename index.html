@@ -155,6 +155,7 @@
       cursor: pointer;
       display: inline-block;
     }
+    .btn-edit { color: var(--primary); border-color: #bfdbfe; background: #eff6ff; }
     .btn-danger { color: var(--danger); border-color: #fecaca; margin-left: auto; }
     .fab {
       position: fixed;
@@ -258,10 +259,10 @@
 
 <button class="fab" onclick="openAddModal()">＋ 新增收藏</button>
 
-<!-- 新增收藏視窗 -->
+<!-- 新增 / 編輯收藏視窗 -->
 <div class="modal-backdrop" id="addModal">
   <div class="modal">
-    <h2>新增網頁 / FB 收藏</h2>
+    <h2 id="modalTitle">新增網頁 / FB 收藏</h2>
     <div class="field">
       <label>分類</label>
       <select id="fCategory">
@@ -291,7 +292,7 @@
       <input type="url" id="fUrl" placeholder="https://..." />
     </div>
     <div class="field">
-      <label>附上截圖或拍照（自動壓縮並存至 Google Drive）</label>
+      <label>附上或更換截圖／拍照（自動壓縮並存至 Google Drive）</label>
       <input type="file" id="fImage" accept="image/*" onchange="previewImage(event)" style="padding:8px; background:#f8fafc;" />
       <div id="imgPreviewWrap" style="display:none; margin-top:8px; position:relative;">
         <img id="imgPreview" style="max-width:100%; max-height:160px; border-radius:8px; border:1px solid #e2e8f0;" />
@@ -349,6 +350,7 @@
   let gasUrl = localStorage.getItem('cloud_bookmarks_gas_url') || '';
   let tagGroupsText = localStorage.getItem('cloud_bookmarks_custom_tags') || DEFAULT_TAG_GROUPS;
   let selectedImageData = null;
+  let editingId = null;
 
   function init() {
     renderTabs();
@@ -427,6 +429,7 @@
           ${backupHtml}
           ${tagHtml ? `<div class="tags">${tagHtml}</div>` : ''}
           <div class="card-actions">
+            <button class="btn-sm btn-edit" onclick="openEditModal('${escapeJs(item.id)}')">編輯</button>
             ${item.url ? `<a class="btn-sm" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">開啟原連結</a>` : ''}
             <button class="btn-sm" onclick="copyText('${escapeJs(item.title + '\n' + (item.summary || ''))}')">複製重點</button>
             <button class="btn-sm btn-danger" onclick="deleteItem('${escapeJs(item.id)}')">刪除</button>
@@ -442,13 +445,33 @@
   }
 
   function openAddModal() {
+    editingId = null;
+    document.getElementById('modalTitle').textContent = '新增網頁 / FB 收藏';
+    document.getElementById('saveBtn').textContent = '儲存到雲端';
     const now = new Date();
     const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
+    document.getElementById('fCategory').value = activeCategory === '全部' ? '00_待處理' : activeCategory;
     document.getElementById('fTitle').value = `[${ym}] `;
     document.getElementById('fSummary').value = '';
     document.getElementById('fTags').value = '';
     document.getElementById('fUrl').value = '';
     document.getElementById('fBackup').value = '';
+    clearSelectedImage();
+    document.getElementById('addModal').classList.add('open');
+  }
+
+  function openEditModal(id) {
+    const item = items.find(i => String(i.id) === String(id));
+    if (!item) return;
+    editingId = String(item.id);
+    document.getElementById('modalTitle').textContent = '編輯收藏';
+    document.getElementById('saveBtn').textContent = '儲存修改';
+    document.getElementById('fCategory').value = item.category || '00_待處理';
+    document.getElementById('fTitle').value = item.title || '';
+    document.getElementById('fSummary').value = item.summary || '';
+    document.getElementById('fTags').value = item.tags || '';
+    document.getElementById('fUrl').value = item.url || '';
+    document.getElementById('fBackup').value = item.backupFile || '';
     clearSelectedImage();
     document.getElementById('addModal').classList.add('open');
   }
@@ -546,9 +569,12 @@
     const title = document.getElementById('fTitle').value.trim();
     if (!title) { alert('請填寫標題'); return; }
 
-    const newItem = {
-      id: Date.now().toString(),
-      date: new Date().toISOString().slice(0, 10),
+    const isEdit = Boolean(editingId);
+    const existing = isEdit ? items.find(i => String(i.id) === editingId) : null;
+
+    const payloadItem = {
+      id: isEdit ? editingId : Date.now().toString(),
+      date: isEdit && existing ? existing.date : new Date().toISOString().slice(0, 10),
       category: document.getElementById('fCategory').value,
       title,
       summary: document.getElementById('fSummary').value.trim(),
@@ -560,27 +586,34 @@
 
     const btn = document.getElementById('saveBtn');
     btn.disabled = true;
-    btn.textContent = selectedImageData ? '上傳截圖並儲存中...' : '儲存中...';
+    btn.textContent = selectedImageData ? '上傳截圖並儲存中...' : (isEdit ? '更新中...' : '儲存中...');
 
     if (gasUrl) {
       try {
         const res = await fetch(gasUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'add', data: newItem })
+          body: JSON.stringify({ action: isEdit ? 'update' : 'add', data: payloadItem })
         });
         const result = await res.json();
         if (result.imageUrl) {
-          newItem.backupFile = result.imageUrl;
+          payloadItem.backupFile = result.imageUrl;
         }
       } catch (e) {
         alert('雲端寫入失敗，已先暫存文字資料於手機本機。');
       }
     }
 
-    delete newItem.imageData;
-    items.unshift(newItem);
+    delete payloadItem.imageData;
+    if (isEdit) {
+      const idx = items.findIndex(i => String(i.id) === editingId);
+      if (idx !== -1) items[idx] = payloadItem;
+    } else {
+      items.unshift(payloadItem);
+    }
+
     localStorage.setItem('cloud_bookmarks_cache', JSON.stringify(items));
+    editingId = null;
     btn.disabled = false;
     btn.textContent = '儲存到雲端';
     closeModal('addModal');
